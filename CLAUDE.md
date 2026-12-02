@@ -74,5 +74,5 @@ row at 1:30 PM and emails supervisors. The WIN Dashboard (a separate repo,
   with made-up data, but can't reach NWS, AirNow or ArcGIS Online from its
   workspace. Tom runs `python forecast/win_forecast.py --no-write` for a dry
   run against live data.
-- `--date` refuses to write, so testing a past or future date never
-  overwrites a real row.
+- `--dev` writes to the dev table, so a real write can be tested without
+  touching production. `--date` writes only with `--dev`.
