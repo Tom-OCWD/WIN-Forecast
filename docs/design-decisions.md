@@ -162,12 +162,25 @@ periods flagged as daytime, normally 6 AM to 5 PM Pacific), except rainfall.
 - Every day to the every-day list; on exceedance days also to the
   exceedance-only list (To and CC each have both lists, in the flow's
   `Recipient_Settings` block; `union()` removes duplicates). One send action.
-- Exceedance days: subject prefixed "ACTION REQUIRED — ", importance High, a
-  red "⚠ Action required:" line with the survey link above the table, and a
-  sentence after the table. Exceeded cells have a red background.
+- Exceedance days: subject prefixed "ACTION REQUIRED — ", importance High,
+  and above the table a red "⚠ Action required:" line with the supervisor
+  survey link, then "Staff survey link (copy it into an email or text to your
+  crew):" with the staff link shown in full (so it can be selected and
+  pasted on a phone without "Copy link"); a sentence after the table.
+  Exceeded cells have a red background. The flow's exceedance flag is
+  `survey_url_supervisor` being non-empty.
 - Unavailable or missing values show grey with a notice above the table.
 - Subject: "WIN Forecast for Thursday, November 5, 2026".
 - If no row exists for tomorrow, or the flow fails, IT gets an alert email.
+
+- **Testing:** `pack_flow.py --dev` builds "WIN Forecast (DEV)" from the same
+  definition: reads the dev table, emails only Tom (alerts too), [DEV] in
+  every subject, manual trigger. Imported once as a new flow; re-packed and
+  re-imported (update) after each flow change. The production flow is never
+  edited by hand either: change the repo, then import.
+- The production package refuses to build while the flow still reads
+  `HIP_Forecast` (no `survey_url_supervisor` field, so the flow would silently
+  never see an exceedance). The flow change goes live with the new table.
 
 ## Technical choices
 
@@ -193,19 +206,18 @@ periods flagged as daytime, normally 6 AM to 5 PM Pacific), except rainfall.
 2. **Spec and pipeline:** (Done.) `spec/win_forecast.yaml` and a dev rebuild ported
    from ONRRS; build the table in `WIN_DEV`.
 3. **Two survey links** in the script (fields `survey_url_supervisor`,
-   `survey_url_staff`), writing to the dev table. (This branch.) Script 1.6
+   `survey_url_staff`), writing to the dev table. (Done.) Script 1.6
    must not go on the server before step 5: the production table it would
    write to has no fields for the two links yet.
-4. **Flow:** the two-link headline, tested against dev.
+4. **Flow:** the two-link headline, tested against dev with the
+   "WIN Forecast (DEV)" copy. (This branch.)
 5. **Go live:** production table (service named plain `WIN`), history
    copied across, script 1.6 and the flow repointed, `HIP_Forecast` retired.
 
 ## Open
 
-- **Two survey links in the email** (step 4): both on the headline line,
-  staff second, the staff link shown as the full URL so supervisors can copy
-  it. Check that the parameters survive any redirect on www.ocwd.com (paste a
-  15-parameter link into a browser and see every field set to Yes).
+- **Survey redirect check:** paste a 15-parameter link into a browser and
+  see every field set to Yes on both forms (www.ocwd.com may redirect).
 - **The script's account.** It signs in as intern4ocwd. An intern's account
   can be disabled when the intern leaves, which would stop the daily row
   silently until someone noticed the alert email. Worth moving to a service

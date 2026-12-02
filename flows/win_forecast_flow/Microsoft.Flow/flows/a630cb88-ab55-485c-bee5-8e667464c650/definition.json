@@ -274,7 +274,7 @@
                   "emailMessage/Body": "@{outputs('Build_Email_Body')}",
                   "emailMessage/From": "gis@ocwd.com",
                   "emailMessage/Cc": "@{outputs('Build_Cc_List')}",
-                  "emailMessage/Importance": "@{if(empty(outputs('Forecast_Row')?['survey_url']), 'Normal', 'High')}"
+                  "emailMessage/Importance": "@{if(empty(outputs('Forecast_Row')?['survey_url_supervisor']), 'Normal', 'High')}"
                 },
                 "host": {
                   "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365",
@@ -291,7 +291,7 @@
                 ]
               },
               "type": "Compose",
-              "inputs": "@if(empty(outputs('Forecast_Row')?['survey_url']), '', concat('<p style=\"font-size:16px;font-weight:bold;margin:0 0 12px;\"><span style=\"color:#b00020;\">&#9888; Action required:</span> <a href=\"', outputs('Forecast_Row')?['survey_url'], '\">Complete Supervisor Survey</a></p>'))"
+              "inputs": "@if(empty(outputs('Forecast_Row')?['survey_url_supervisor']), '', concat('<p style=\"font-size:16px;font-weight:bold;margin:0 0 6px;\"><span style=\"color:#b00020;\">&#9888; Action required:</span> <a href=\"', outputs('Forecast_Row')?['survey_url_supervisor'], '\">Complete Supervisor Survey</a></p>', if(empty(outputs('Forecast_Row')?['survey_url_staff']), '', concat('<p style=\"font-size:13px;margin:0 0 12px;\"><strong>Staff survey link</strong> (copy it into an email or text to your crew):<br><a href=\"', outputs('Forecast_Row')?['survey_url_staff'], '\" style=\"word-break:break-all;\">', outputs('Forecast_Row')?['survey_url_staff'], '</a></p>'))))"
             },
             "Build_Subject_Prefix": {
               "runAfter": {
@@ -300,7 +300,7 @@
                 ]
               },
               "type": "Compose",
-              "inputs": "@if(empty(outputs('Forecast_Row')?['survey_url']), '', 'ACTION REQUIRED — ')"
+              "inputs": "@if(empty(outputs('Forecast_Row')?['survey_url_supervisor']), '', 'ACTION REQUIRED — ')"
             },
             "Build_Survey_Footer": {
               "runAfter": {
@@ -309,7 +309,7 @@
                 ]
               },
               "type": "Compose",
-              "inputs": "@if(empty(outputs('Forecast_Row')?['survey_url']), '', ' The forecast for this date exceeds at least one threshold.')"
+              "inputs": "@if(empty(outputs('Forecast_Row')?['survey_url_supervisor']), '', ' The forecast for this date exceeds at least one threshold.')"
             },
             "Select_Fire_Weather_Cells": {
               "runAfter": {
@@ -330,7 +330,7 @@
                 ]
               },
               "type": "Compose",
-              "inputs": "@join(if(empty(outputs('Forecast_Row')?['survey_url']), outputs('Recipient_Settings')?['to_every_day'], union(outputs('Recipient_Settings')?['to_every_day'], outputs('Recipient_Settings')?['to_exceedance_only'])), ';')"
+              "inputs": "@join(if(empty(outputs('Forecast_Row')?['survey_url_supervisor']), outputs('Recipient_Settings')?['to_every_day'], union(outputs('Recipient_Settings')?['to_every_day'], outputs('Recipient_Settings')?['to_exceedance_only'])), ';')"
             },
             "Build_Cc_List": {
               "runAfter": {
@@ -339,7 +339,7 @@
                 ]
               },
               "type": "Compose",
-              "inputs": "@join(if(empty(outputs('Forecast_Row')?['survey_url']), outputs('Recipient_Settings')?['cc_every_day'], union(outputs('Recipient_Settings')?['cc_every_day'], outputs('Recipient_Settings')?['cc_exceedance_only'])), ';')"
+              "inputs": "@join(if(empty(outputs('Forecast_Row')?['survey_url_supervisor']), outputs('Recipient_Settings')?['cc_every_day'], union(outputs('Recipient_Settings')?['cc_every_day'], outputs('Recipient_Settings')?['cc_exceedance_only'])), ';')"
             }
           },
           "runAfter": {

@@ -49,8 +49,11 @@ row at 1:30 PM and emails supervisors. The WIN Dashboard (a separate repo,
   `--dev` writes to the dev table instead, found from
   `forecast/dev_table.json`; `--date` may write only with `--dev`.
 - `flows/win_forecast_flow/`: the Power Automate flow, as an unzipped,
-  pretty-printed export. `flows/pack_flow.py` zips it for import, or
-  `--unpack` brings a newer export into the repo.
+  pretty-printed export: the one flow definition. `flows/pack_flow.py` zips
+  it for import; `--dev` packs the test copy "WIN Forecast (DEV)" (dev table,
+  emails only Tom, manual trigger, [DEV] subjects), generated, never edited
+  in Power Automate; `--unpack` brings a newer export into the repo. The
+  production pack refuses while the flow still reads `HIP_Forecast`.
 - `spec/win_forecast.yaml`: the forecast table (single source of truth).
   `record_fields` once per row; `site_fields` repeated per site as
   `<site key>_<name>`. Field order is column order.
