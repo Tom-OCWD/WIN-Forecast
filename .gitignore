@@ -1,0 +1,32 @@
+# Credentials: the config file lives on the server (C:\GISConfig\WIN\) and
+# must never be committed. These patterns catch a copy left in the repo.
+*_Config.json
+*config*.json
+!flows/**/*.json
+
+# Run output
+report*.html
+*.log
+
+# Flow packages are built from flows/win_forecast_flow/ by pack_flow.py
+flows/*.zip
+
+# ArcGIS Pro and geodatabase working files
+*.aprx
+*.aprx.xml
+*.gdb/
+GDB/
+Index/
+GpMessages/
+.backups/
+Backup*/
+
+# Python
+__pycache__/
+*.pyc
+
+# Editor and Windows
+.vscode/
+*.lnk
+Thumbs.db
+desktop.ini
