@@ -1,0 +1,83 @@
+{
+  "schema": "1.0",
+  "details": {
+    "displayName": "WIN_Forecast_20261202_1121",
+    "description": "",
+    "createdTime": "2026-12-02T19:20:42.43813Z",
+    "packageTelemetryId": "df2b27a4-5c74-497f-825e-36492282cb57",
+    "creator": "N/A",
+    "sourceEnvironment": ""
+  },
+  "resources": {
+    "a630cb88-ab55-485c-bee5-8e667464c650": {
+      "type": "Microsoft.Flow/flows",
+      "suggestedCreationType": "Update",
+      "creationType": "Existing, New, Update",
+      "details": {
+        "displayName": "WIN Forecast (AGOL)"
+      },
+      "configurableBy": "User",
+      "hierarchy": "Root",
+      "dependsOn": [
+        "0a7574a2-493c-4f98-9004-3d1e0c98d5e8",
+        "7cd1c02a-bc4c-4b63-8ef8-f62a5e9f1b1f",
+        "05b62ab9-8bf3-41cc-a8ff-532697e515ed",
+        "4011e7c9-e539-4d3b-93da-30c1b56533f0"
+      ]
+    },
+    "0a7574a2-493c-4f98-9004-3d1e0c98d5e8": {
+      "id": "/providers/Microsoft.PowerApps/apis/shared_arcgis",
+      "name": "shared_arcgis",
+      "type": "Microsoft.PowerApps/apis",
+      "suggestedCreationType": "Existing",
+      "details": {
+        "displayName": "ArcGIS",
+        "iconUri": "https://gov.static.powerapps.us/resource/ppcr/releases/v1.0.1817/1.0.1817.4778/arcgis/icon.png"
+      },
+      "configurableBy": "System",
+      "hierarchy": "Child",
+      "dependsOn": []
+    },
+    "7cd1c02a-bc4c-4b63-8ef8-f62a5e9f1b1f": {
+      "type": "Microsoft.PowerApps/apis/connections",
+      "suggestedCreationType": "Existing",
+      "creationType": "Existing",
+      "details": {
+        "displayName": "ArcGIS",
+        "iconUri": "https://gov.static.powerapps.us/resource/ppcr/releases/v1.0.1817/1.0.1817.4778/arcgis/icon.png"
+      },
+      "configurableBy": "User",
+      "hierarchy": "Child",
+      "dependsOn": [
+        "0a7574a2-493c-4f98-9004-3d1e0c98d5e8"
+      ]
+    },
+    "05b62ab9-8bf3-41cc-a8ff-532697e515ed": {
+      "id": "/providers/Microsoft.PowerApps/apis/shared_office365",
+      "name": "shared_office365",
+      "type": "Microsoft.PowerApps/apis",
+      "suggestedCreationType": "Existing",
+      "details": {
+        "displayName": "Office 365 Outlook",
+        "iconUri": "https://gov.static.powerapps.us/resource/ppcr/releases/v1.0.1831/1.0.1831.5113/office365/icon.png"
+      },
+      "configurableBy": "System",
+      "hierarchy": "Child",
+      "dependsOn": []
+    },
+    "4011e7c9-e539-4d3b-93da-30c1b56533f0": {
+      "type": "Microsoft.PowerApps/apis/connections",
+      "suggestedCreationType": "Existing",
+      "creationType": "Existing",
+      "details": {
+        "displayName": "tflahive@ocwd.com",
+        "iconUri": "https://gov.static.powerapps.us/resource/ppcr/releases/v1.0.1831/1.0.1831.5113/office365/icon.png"
+      },
+      "configurableBy": "User",
+      "hierarchy": "Child",
+      "dependsOn": [
+        "05b62ab9-8bf3-41cc-a8ff-532697e515ed"
+      ]
+    }
+  }
+}

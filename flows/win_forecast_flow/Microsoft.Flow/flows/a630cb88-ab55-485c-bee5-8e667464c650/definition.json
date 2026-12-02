@@ -1,0 +1,473 @@
+{
+  "name": "960e3415-364f-4f6f-875f-1d251e2737b5",
+  "id": "/providers/Microsoft.Flow/flows/960e3415-364f-4f6f-875f-1d251e2737b5",
+  "type": "Microsoft.Flow/flows",
+  "properties": {
+    "apiId": "/providers/Microsoft.PowerApps/apis/shared_logicflows",
+    "displayName": "WIN Forecast (AGOL)",
+    "definition": {
+      "metadata": {
+        "workflowEntityId": null,
+        "processAdvisorMetadata": null,
+        "flowChargedByPaygo": null,
+        "migrationSourceId": "/subscriptions/c8d4c842-0c0a-4dba-b614-780fcd765007/resourceGroups/1b49311128b3412ba80d006fa3bf5258-default1b49311128b3412ba80d006fa3bf5258-env/providers/Microsoft.Logic/workflows/52f81601-045c-48eb-b256-4002a5b5b106-azshadow",
+        "flowclientsuspensionreason": "None",
+        "flowclientsuspensiontime": null,
+        "flowclientsuspensionreasondetails": null,
+        "creator": {
+          "id": "ec356084-3544-446b-acf0-97a33b7a163b",
+          "type": "User",
+          "tenantId": "1b493111-28b3-412b-a80d-006fa3bf5258"
+        },
+        "provisioningMethod": "FromDefinition",
+        "failureAlertSubscription": true,
+        "clientLastModifiedTime": "2026-11-04T01:04:32.193409Z",
+        "lastModifiedBy": "ec356084-3544-446b-acf0-97a33b7a163b",
+        "clientCreatedTime": "2026-09-15T22:35:24Z",
+        "connectionKeySavedTimeKey": "2026-11-03T00:29:12.8933577Z",
+        "creationSource": null
+      },
+      "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+      "contentVersion": "undefined",
+      "parameters": {
+        "$authentication": {
+          "defaultValue": {},
+          "type": "SecureObject"
+        },
+        "$connections": {
+          "defaultValue": {},
+          "type": "Object"
+        }
+      },
+      "triggers": {
+        "Recurrence": {
+          "recurrence": {
+            "frequency": "Day",
+            "interval": 1,
+            "timeZone": "Pacific Standard Time",
+            "startTime": "2026-09-15T20:30:00.000Z",
+            "schedule": {
+              "hours": [
+                "13"
+              ],
+              "minutes": [
+                30
+              ]
+            }
+          },
+          "evaluatedRecurrence": {
+            "frequency": "Day",
+            "interval": 1,
+            "timeZone": "Pacific Standard Time",
+            "startTime": "2026-09-15T20:30:00.000Z",
+            "schedule": {
+              "hours": [
+                "13"
+              ],
+              "minutes": [
+                30
+              ]
+            }
+          },
+          "type": "Recurrence"
+        }
+      },
+      "actions": {
+        "Site_Settings": {
+          "runAfter": {},
+          "type": "Compose",
+          "inputs": {
+            "keys": [
+              "prado",
+              "anaheim",
+              "fountain_valley"
+            ],
+            "labels": {
+              "prado": "Prado Basin",
+              "anaheim": "Anaheim",
+              "fountain_valley": "Fountain Valley"
+            },
+            "airnow_links": {
+              "prado": "https://www.airnow.gov/?city=Norco&state=CA&country=USA",
+              "anaheim": "https://www.airnow.gov/?city=Anaheim&state=CA&country=USA",
+              "fountain_valley": "https://www.airnow.gov/?city=Fountain+Valley&state=CA&country=USA"
+            }
+          }
+        },
+        "Set_Target_Date": {
+          "runAfter": {
+            "Recipient_Settings": [
+              "Succeeded"
+            ]
+          },
+          "type": "Compose",
+          "inputs": "@addDays(convertTimeZone(utcNow(), 'UTC', 'Pacific Standard Time'), 1)"
+        },
+        "Set_Target_Date_Formatted": {
+          "runAfter": {
+            "Set_Target_Date": [
+              "Succeeded"
+            ]
+          },
+          "type": "Compose",
+          "inputs": "@formatDateTime(outputs('Set_Target_Date'), 'dddd, MMMM d, yyyy')"
+        },
+        "Get_Forecast_Row": {
+          "runAfter": {
+            "Set_Target_Date_Formatted": [
+              "Succeeded"
+            ]
+          },
+          "type": "OpenApiConnection",
+          "inputs": {
+            "parameters": {
+              "contentFilter": "My content",
+              "userLayer": "https%3A%2F%2Fservices3.arcgis.com%2FYOKwcIGCI87zN1eW%2Farcgis%2Frest%2Fservices%2FHIP_Forecast%2FFeatureServer%2F0",
+              "format": "JSON",
+              "useStatistics": false,
+              "data/where": "forecast_date_display = '@{outputs('Set_Target_Date_Formatted')}'"
+            },
+            "host": {
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_arcgis",
+              "connectionName": "shared_arcgis",
+              "operationId": "QueryFeatureLayerData"
+            },
+            "authentication": "@parameters('$authentication')"
+          },
+          "runtimeConfiguration": {
+            "contentTransfer": {
+              "transferMode": "Chunked"
+            }
+          }
+        },
+        "Filter_Target_Row": {
+          "runAfter": {
+            "Get_Forecast_Row": [
+              "Succeeded"
+            ]
+          },
+          "type": "Query",
+          "inputs": {
+            "from": "@coalesce(body('Get_Forecast_Row')?['data'], json('[]'))",
+            "where": "@equals(item()?['attributes']?['forecast_date_display'], outputs('Set_Target_Date_Formatted'))"
+          }
+        },
+        "Check_Forecast_Row_Found": {
+          "actions": {
+            "Forecast_Row": {
+              "type": "Compose",
+              "inputs": "@first(body('Filter_Target_Row'))?['attributes']"
+            },
+            "Select_Header_Cells": {
+              "runAfter": {
+                "Forecast_Row": [
+                  "Succeeded"
+                ]
+              },
+              "type": "Select",
+              "inputs": {
+                "from": "@outputs('Site_Settings')?['keys']",
+                "select": "@concat('<th style=\"text-align:center;\">', outputs('Site_Settings')?['labels']?[item()], '</th>')"
+              }
+            },
+            "Select_Temp_Cells": {
+              "runAfter": {
+                "Select_Header_Cells": [
+                  "Succeeded"
+                ]
+              },
+              "type": "Select",
+              "inputs": {
+                "from": "@outputs('Site_Settings')?['keys']",
+                "select": "@if(equals(outputs('Forecast_Row')?[concat(item(), '_max_temp')], null), '<td style=\"text-align:center;color:#999;\">n/a</td>', concat('<td style=\"text-align:center;', if(equals(outputs('Forecast_Row')?[concat(item(), '_max_temp_exceeds')], 1), 'background-color:#f8d7da;color:#b00020;font-weight:bold;', ''), '\">', string(outputs('Forecast_Row')?[concat(item(), '_max_temp')]), '&deg;F</td>'))"
+              }
+            },
+            "Select_Heat_Index_Cells": {
+              "runAfter": {
+                "Select_Temp_Cells": [
+                  "Succeeded"
+                ]
+              },
+              "type": "Select",
+              "inputs": {
+                "from": "@outputs('Site_Settings')?['keys']",
+                "select": "@if(equals(outputs('Forecast_Row')?[concat(item(), '_max_heat_index')], null), '<td style=\"text-align:center;color:#999;\">n/a</td>', concat('<td style=\"text-align:center;\">', string(outputs('Forecast_Row')?[concat(item(), '_max_heat_index')]), '&deg;F</td>'))"
+              }
+            },
+            "Select_Wind_Cells": {
+              "runAfter": {
+                "Select_Heat_Index_Cells": [
+                  "Succeeded"
+                ]
+              },
+              "type": "Select",
+              "inputs": {
+                "from": "@outputs('Site_Settings')?['keys']",
+                "select": "@if(equals(outputs('Forecast_Row')?[concat(item(), '_max_wind')], null), '<td style=\"text-align:center;color:#999;\">n/a</td>', concat('<td style=\"text-align:center;', if(equals(outputs('Forecast_Row')?[concat(item(), '_max_wind_exceeds')], 1), 'background-color:#f8d7da;color:#b00020;font-weight:bold;', ''), '\">', string(outputs('Forecast_Row')?[concat(item(), '_max_wind')]), ' mph</td>'))"
+              }
+            },
+            "Select_Rain_Chance_Cells": {
+              "runAfter": {
+                "Select_Wind_Cells": [
+                  "Succeeded"
+                ]
+              },
+              "type": "Select",
+              "inputs": {
+                "from": "@outputs('Site_Settings')?['keys']",
+                "select": "@if(equals(outputs('Forecast_Row')?[concat(item(), '_rain_chance')], null), '<td style=\"text-align:center;color:#999;\">n/a</td>', concat('<td style=\"text-align:center;', '', '\">', string(outputs('Forecast_Row')?[concat(item(), '_rain_chance')]), '%</td>'))"
+              }
+            },
+            "Select_Rainfall_Cells": {
+              "runAfter": {
+                "Select_Rain_Chance_Cells": [
+                  "Succeeded"
+                ]
+              },
+              "type": "Select",
+              "inputs": {
+                "from": "@outputs('Site_Settings')?['keys']",
+                "select": "@if(equals(outputs('Forecast_Row')?[concat(item(), '_expected_rainfall')], null), '<td style=\"text-align:center;color:#999;\">n/a</td>', concat('<td style=\"text-align:center;', if(equals(outputs('Forecast_Row')?[concat(item(), '_rainfall_exceeds')], 1), 'background-color:#f8d7da;color:#b00020;font-weight:bold;', ''), '\">', formatNumber(outputs('Forecast_Row')?[concat(item(), '_expected_rainfall')], '0.00'), ' in</td>'))"
+              }
+            },
+            "Select_Air_Quality_Cells": {
+              "runAfter": {
+                "Select_Fire_Weather_Cells": [
+                  "Succeeded"
+                ]
+              },
+              "type": "Select",
+              "inputs": {
+                "from": "@outputs('Site_Settings')?['keys']",
+                "select": "@concat('<td style=\"text-align:center;', if(equals(outputs('Forecast_Row')?[concat(item(), '_aqi_exceeds')], 1), 'background-color:#f8d7da;color:#b00020;font-weight:bold;', ''), '\">', if(equals(outputs('Forecast_Row')?[concat(item(), '_aqi_status')], 'OK'), concat(if(equals(outputs('Forecast_Row')?[concat(item(), '_aqi')], null), '', concat('AQI ', string(outputs('Forecast_Row')?[concat(item(), '_aqi')]), ' — ')), string(outputs('Forecast_Row')?[concat(item(), '_aqi_category')]), ' (', string(outputs('Forecast_Row')?[concat(item(), '_aqi_pollutant')]), ')'), concat(if(equals(outputs('Forecast_Row')?[concat(item(), '_aqi_status')], 'Pending'), 'Forecast Pending', 'Unavailable'), ' — <a href=\"', outputs('Site_Settings')?['airnow_links']?[item()], '\">Check AirNow</a>')), '</td>')"
+              }
+            },
+            "Build_Notice": {
+              "runAfter": {
+                "Select_Air_Quality_Cells": [
+                  "Succeeded"
+                ]
+              },
+              "type": "Compose",
+              "inputs": "@concat(if(contains(join(body('Select_Air_Quality_Cells'), ''), 'Forecast Pending'), '<p style=\"color:#9a6700;\">Air quality marked Forecast Pending had not been published by AirNow when this email was prepared. Use the Check AirNow link for the latest forecast.</p>', ''), if(or(contains(concat(join(body('Select_Temp_Cells'), ''), join(body('Select_Heat_Index_Cells'), ''), join(body('Select_Wind_Cells'), ''), join(body('Select_Rain_Chance_Cells'), ''), join(body('Select_Rainfall_Cells'), '')), '>n/a<'), contains(concat(join(body('Select_Air_Quality_Cells'), ''), join(body('Select_Fire_Weather_Cells'), '')), '>Unavailable')), '<p style=\"color:#9a6700;\">Cells marked n/a or Unavailable could not be retrieved from the National Weather Service or AirNow when this email was prepared.</p>', ''))"
+            },
+            "Build_Email_Body": {
+              "runAfter": {
+                "Build_Cc_List": [
+                  "Succeeded"
+                ]
+              },
+              "type": "Compose",
+              "inputs": "@concat('<html><body style=\"font-family:Arial,sans-serif;font-size:14px;color:#222;\"><h3 style=\"color:#555;\">Forecast for ', outputs('Forecast_Row')?['forecast_date_display'], '</h3>', outputs('Build_Survey_Banner'), outputs('Build_Notice'), '<table border=\"1\" cellpadding=\"8\" cellspacing=\"0\" style=\"border-collapse:collapse;width:100%;max-width:700px;\"><tr style=\"background-color:#003366;color:white;\"><th style=\"text-align:left;\">Parameter</th>', join(body('Select_Header_Cells'), ''), '</tr><tr style=\"background-color:#f2f2f2;\"><td><strong>Max Temperature</strong></td>', join(body('Select_Temp_Cells'), ''), '</tr><tr><td><strong>Max Heat Index</strong></td>', join(body('Select_Heat_Index_Cells'), ''), '</tr><tr style=\"background-color:#f2f2f2;\"><td><strong>Max Wind</strong></td>', join(body('Select_Wind_Cells'), ''), '</tr><tr><td><strong>Rain Chance</strong></td>', join(body('Select_Rain_Chance_Cells'), ''), '</tr><tr style=\"background-color:#f2f2f2;\"><td><strong>Expected Rainfall</strong></td>', join(body('Select_Rainfall_Cells'), ''), '</tr><tr><td><strong>Fire Weather</strong></td>', join(body('Select_Fire_Weather_Cells'), ''), '</tr><tr style=\"background-color:#f2f2f2;\"><td><strong>Air Quality</strong></td>', join(body('Select_Air_Quality_Cells'), ''), '</tr></table><p>This forecast email is sent each day at 1:30 PM and reflects predicted conditions for the following day.', outputs('Build_Survey_Footer'), '</p><p style=\"font-size:11px;color:#888;\">Alert thresholds: ', string(outputs('Forecast_Row')?['temp_threshold']), '&deg;F, ', string(outputs('Forecast_Row')?['wind_threshold']), ' mph, ', formatNumber(outputs('Forecast_Row')?['rain_threshold'], '0.##'), ' in of rain, and AQI ', string(outputs('Forecast_Row')?['aqi_threshold']), '. Cells at or above a threshold are highlighted.<br>Max Temperature, Max Heat Index and Max Wind are separate daytime peaks and may occur at different hours. Heat index (how hot it feels once humidity is included) is shown for information and is not highlighted.<br>Rain Chance is the highest daytime chance. Expected Rainfall is the 24-hour total from 11 PM the evening before (10 PM in winter).<br>Fire Weather shows any Red Flag Warning or Fire Weather Watch covering the forecast date for the site&#39;s NWS fire weather zone.<br>Air quality data: <a href=\"https://www.airnow.gov\">AirNow</a> | Weather data: <a href=\"https://www.weather.gov\">National Weather Service</a><br>This is an automated message. Do not reply to this email.</p></body></html>')"
+            },
+            "Send_Forecast_Email": {
+              "runAfter": {
+                "Build_Email_Body": [
+                  "Succeeded"
+                ]
+              },
+              "type": "OpenApiConnection",
+              "inputs": {
+                "parameters": {
+                  "emailMessage/To": "@{outputs('Build_To_List')}",
+                  "emailMessage/Subject": "@{outputs('Build_Subject_Prefix')}WIN Forecast for @{outputs('Forecast_Row')?['forecast_date_display']}",
+                  "emailMessage/Body": "@{outputs('Build_Email_Body')}",
+                  "emailMessage/From": "gis@ocwd.com",
+                  "emailMessage/Cc": "@{outputs('Build_Cc_List')}",
+                  "emailMessage/Importance": "@{if(empty(outputs('Forecast_Row')?['survey_url']), 'Normal', 'High')}"
+                },
+                "host": {
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365",
+                  "connectionName": "shared_office365",
+                  "operationId": "SendEmailV2"
+                },
+                "authentication": "@parameters('$authentication')"
+              }
+            },
+            "Build_Survey_Banner": {
+              "runAfter": {
+                "Build_Notice": [
+                  "Succeeded"
+                ]
+              },
+              "type": "Compose",
+              "inputs": "@if(empty(outputs('Forecast_Row')?['survey_url']), '', concat('<p style=\"font-size:16px;font-weight:bold;margin:0 0 12px;\"><span style=\"color:#b00020;\">&#9888; Action required:</span> <a href=\"', outputs('Forecast_Row')?['survey_url'], '\">Complete Supervisor Survey</a></p>'))"
+            },
+            "Build_Subject_Prefix": {
+              "runAfter": {
+                "Build_Survey_Footer": [
+                  "Succeeded"
+                ]
+              },
+              "type": "Compose",
+              "inputs": "@if(empty(outputs('Forecast_Row')?['survey_url']), '', 'ACTION REQUIRED — ')"
+            },
+            "Build_Survey_Footer": {
+              "runAfter": {
+                "Build_Survey_Banner": [
+                  "Succeeded"
+                ]
+              },
+              "type": "Compose",
+              "inputs": "@if(empty(outputs('Forecast_Row')?['survey_url']), '', ' The forecast for this date exceeds at least one threshold.')"
+            },
+            "Select_Fire_Weather_Cells": {
+              "runAfter": {
+                "Select_Rainfall_Cells": [
+                  "Succeeded"
+                ]
+              },
+              "type": "Select",
+              "inputs": {
+                "from": "@outputs('Site_Settings')?['keys']",
+                "select": "@if(equals(outputs('Forecast_Row')?[concat(item(), '_fire_weather_status')], null), '<td style=\"text-align:center;\">None</td>', if(equals(outputs('Forecast_Row')?[concat(item(), '_fire_weather_status')], 'Unavailable'), '<td style=\"text-align:center;color:#999;\">Unavailable</td>', concat('<td style=\"text-align:center;', if(equals(outputs('Forecast_Row')?[concat(item(), '_fire_weather_exceeds')], 1), 'background-color:#f8d7da;color:#b00020;font-weight:bold;', ''), '\">', outputs('Forecast_Row')?[concat(item(), '_fire_weather_status')], '<br><span style=\"font-size:12px;font-weight:normal;\">', outputs('Forecast_Row')?[concat(item(), '_fire_weather_start')], ' to ', outputs('Forecast_Row')?[concat(item(), '_fire_weather_end')], '</span></td>')))"
+              }
+            },
+            "Build_To_List": {
+              "runAfter": {
+                "Build_Subject_Prefix": [
+                  "Succeeded"
+                ]
+              },
+              "type": "Compose",
+              "inputs": "@join(if(empty(outputs('Forecast_Row')?['survey_url']), outputs('Recipient_Settings')?['to_every_day'], union(outputs('Recipient_Settings')?['to_every_day'], outputs('Recipient_Settings')?['to_exceedance_only'])), ';')"
+            },
+            "Build_Cc_List": {
+              "runAfter": {
+                "Build_To_List": [
+                  "Succeeded"
+                ]
+              },
+              "type": "Compose",
+              "inputs": "@join(if(empty(outputs('Forecast_Row')?['survey_url']), outputs('Recipient_Settings')?['cc_every_day'], union(outputs('Recipient_Settings')?['cc_every_day'], outputs('Recipient_Settings')?['cc_exceedance_only'])), ';')"
+            }
+          },
+          "runAfter": {
+            "Filter_Target_Row": [
+              "Succeeded"
+            ]
+          },
+          "else": {
+            "actions": {
+              "Send_Missing_Forecast_Alert": {
+                "type": "OpenApiConnection",
+                "inputs": {
+                  "parameters": {
+                    "emailMessage/To": "tflahive@ocwd.com;lkoki@ocwd.com;zhenderson@ocwd.com",
+                    "emailMessage/Subject": "⚠️ ALERT: WIN Forecast NOT sent — no data for @{outputs('Set_Target_Date_Formatted')}",
+                    "emailMessage/Body": "<html><body style=\"font-family:Arial,sans-serif;color:#222;\"><table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"max-width:700px;border:2px solid #b00020;border-collapse:collapse;\"><tr><td style=\"background-color:#b00020;color:#ffffff;padding:14px 18px;font-size:20px;font-weight:bold;\">&#9888; ALERT: WIN Forecast was NOT sent</td></tr><tr><td style=\"background-color:#fdecee;padding:14px 18px;font-size:15px;\"><p style=\"margin:0 0 8px;\"><strong>No forecast data was found for @{outputs('Set_Target_Date_Formatted')}, so today's WIN forecast email was not sent.</strong></p><p style=\"margin:0;\">Project managers will not receive tomorrow's heat, wind, rain and air quality forecast until this is fixed.</p></td></tr><tr><td style=\"padding:14px 18px;font-size:14px;\"><p style=\"margin:0 0 8px;font-weight:bold;color:#b00020;\">What to do</p><ol style=\"margin:0;padding-left:22px;\"><li style=\"margin-bottom:6px;\">Check the script log (hip_forecast.log) for errors from today's 1:00 PM run.</li><li style=\"margin-bottom:6px;\">On the script computer, run <code>python hip_forecast.py</code> and confirm it prints <em>Added row</em> or <em>Updated row</em>.</li><li style=\"margin-bottom:6px;\">In Power Automate, open <strong>WIN Forecast</strong> and run it again (before midnight, so it still looks for the same date).</li><li style=\"margin-bottom:6px;\">If it cannot be fixed today, let the project managers know and point them to <a href=\"https://www.weather.gov\">weather.gov</a> and <a href=\"https://www.airnow.gov\">AirNow</a>.</li></ol></td></tr><tr><td style=\"padding:10px 18px;font-size:11px;color:#888;border-top:1px solid #f0c2c8;\">Sent by the WIN Forecast Power Automate flow at @{formatDateTime(convertTimeZone(utcNow(), 'UTC', 'Pacific Standard Time'), 'h:mm tt')} Pacific time.</td></tr></table></body></html>",
+                    "emailMessage/From": "gis@ocwd.com",
+                    "emailMessage/Importance": "High"
+                  },
+                  "host": {
+                    "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365",
+                    "connectionName": "shared_office365",
+                    "operationId": "SendEmailV2"
+                  },
+                  "authentication": "@parameters('$authentication')"
+                }
+              }
+            }
+          },
+          "expression": {
+            "and": [
+              {
+                "greater": [
+                  "@length(body('Filter_Target_Row'))",
+                  0
+                ]
+              }
+            ]
+          },
+          "type": "If"
+        },
+        "Send_Flow_Failure_Alert": {
+          "runAfter": {
+            "Check_Forecast_Row_Found": [
+              "Failed",
+              "Skipped",
+              "TimedOut"
+            ]
+          },
+          "type": "OpenApiConnection",
+          "inputs": {
+            "parameters": {
+              "emailMessage/To": "tflahive@ocwd.com",
+              "emailMessage/Subject": "⚠️ ALERT: WIN Forecast flow FAILED — forecast NOT sent",
+              "emailMessage/Body": "<html><body style=\"font-family:Arial,sans-serif;color:#222;\"><table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"max-width:700px;border:2px solid #b00020;border-collapse:collapse;\"><tr><td style=\"background-color:#b00020;color:#ffffff;padding:14px 18px;font-size:20px;font-weight:bold;\">&#9888; ALERT: WIN Forecast flow FAILED</td></tr><tr><td style=\"background-color:#fdecee;padding:14px 18px;font-size:15px;\"><p style=\"margin:0 0 8px;\"><strong>The WIN Forecast flow stopped before it could read tomorrow's forecast, so today's WIN forecast email was not sent.</strong></p><p style=\"margin:0;\">The forecast data may be fine; the problem is most likely in the flow or its ArcGIS Online connection.</p></td></tr><tr><td style=\"padding:14px 18px;font-size:14px;\"><p style=\"margin:0 0 8px;font-weight:bold;color:#b00020;\">What to do</p><ol style=\"margin:0;padding-left:22px;\"><li style=\"margin-bottom:6px;\">In Power Automate, open <strong>WIN Forecast</strong>, go to the run history, and open today's failed run to see which step failed.</li><li style=\"margin-bottom:6px;\">If <strong>Get_Forecast_Row</strong> failed with a sign-in or permission error, open <strong>Connections</strong>, fix the ArcGIS connection, and sign in again.</li><li style=\"margin-bottom:6px;\">Run the flow again once the problem is fixed.</li><li style=\"margin-bottom:6px;\">If it cannot be fixed today, let the project managers know and point them to <a href=\"https://www.weather.gov\">weather.gov</a> and <a href=\"https://www.airnow.gov\">AirNow</a>.</li></ol></td></tr><tr><td style=\"padding:10px 18px;font-size:11px;color:#888;border-top:1px solid #f0c2c8;\">Sent by the WIN Forecast Power Automate flow at @{formatDateTime(convertTimeZone(utcNow(), 'UTC', 'Pacific Standard Time'), 'h:mm tt')} Pacific time.</td></tr></table></body></html>",
+              "emailMessage/From": "gis@ocwd.com",
+              "emailMessage/Cc": "zhenderson@ocwd.com;lkoki@ocwd.com",
+              "emailMessage/Importance": "High"
+            },
+            "host": {
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365",
+              "connectionName": "shared_office365",
+              "operationId": "SendEmailV2"
+            },
+            "authentication": "@parameters('$authentication')"
+          }
+        },
+        "Mark_Run_Failed": {
+          "runAfter": {
+            "Send_Flow_Failure_Alert": [
+              "Succeeded",
+              "Failed"
+            ]
+          },
+          "type": "Terminate",
+          "inputs": {
+            "runStatus": "Failed",
+            "runError": {
+              "code": "ForecastNotChecked",
+              "message": "The flow failed before it could read the forecast row. An alert email was sent."
+            }
+          }
+        },
+        "Recipient_Settings": {
+          "runAfter": {
+            "Site_Settings": [
+              "Succeeded"
+            ]
+          },
+          "type": "Compose",
+          "inputs": {
+            "to_every_day": [
+              "mbearden@ocwd.com",
+              "dmcmichael@ocwd.com"
+            ],
+            "to_exceedance_only": [
+              "bsmith@ocwd.com"
+            ],
+            "cc_every_day": [
+              "tflahive@ocwd.com",
+              "lkoki@ocwd.com"
+            ],
+            "cc_exceedance_only": [
+              "zhenderson@ocwd.com"
+            ]
+          }
+        }
+      }
+    },
+    "connectionReferences": {
+      "shared_arcgis": {
+        "connectionName": "30e201f89ea04155ba53b29aaf614b5e",
+        "source": "Embedded",
+        "id": "/providers/Microsoft.PowerApps/apis/shared_arcgis",
+        "tier": "NotSpecified",
+        "apiName": "arcgis",
+        "isProcessSimpleApiReferenceConversionAlreadyDone": false
+      },
+      "shared_office365": {
+        "connectionName": "shared-office365-90de8603-3f79-44b3-9377-79069401fdbf",
+        "source": "Embedded",
+        "id": "/providers/Microsoft.PowerApps/apis/shared_office365",
+        "tier": "NotSpecified",
+        "apiName": "office365",
+        "isProcessSimpleApiReferenceConversionAlreadyDone": false
+      }
+    },
+    "flowFailureAlertSubscribed": false,
+    "isManaged": false
+  }
+}
