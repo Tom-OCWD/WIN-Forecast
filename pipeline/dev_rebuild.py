@@ -144,21 +144,32 @@ def find_dev_sharing(gis, settings):
     return bool(sharing.get("organization")), groups
 
 
-def items_in_folder(me, folder):
-    """Items the signed-in account has in one folder (none if no folder)."""
+def folder_names(me):
+    """Names of the signed-in account's folders. (ArcGIS API for Python 2.3+
+    gives folder objects; older versions give dictionaries.)"""
+    return {(f.get("title") if isinstance(f, dict) else getattr(f, "name", None))
+            for f in (me.folders or [])}
+
+
+def items_in_folder(gis, me, folder):
+    """Items the signed-in account has in one folder; none if the folder
+    doesn't exist yet. The folder is checked first because asking for the
+    items of a folder that isn't there can hang in ArcGIS API for Python 2.4."""
+    if folder not in folder_names(me):
+        print(f"  no {folder} folder yet")
+        return []
     try:
-        return list(me.items(folder=folder, max_items=1000))
-    except Exception as error:
-        if "folder" in str(error).lower() and "not" in str(error).lower():
-            return []
-        raise
+        found = gis.content.folders.get(folder, me.username)   # 2.3+
+        return list(found.list())
+    except AttributeError:
+        return list(me.items(folder=folder, max_items=1000))   # older versions
 
 
-def find_dev_items(me, settings):
+def find_dev_items(gis, me, settings):
     """Dev items are in the dev folder, tagged dev.tag AND titled with
     dev.prefix. Nothing else is ever deleted, wherever it is."""
     dev, prod_tag = settings["dev"], settings["production_tag"]
-    in_folder = items_in_folder(me, dev["folder"])
+    in_folder = items_in_folder(gis, me, dev["folder"])
     items = [i for i in in_folder
              if i.title.startswith(dev["prefix"]) and dev["tag"] in (i.tags or [])]
     others = len(in_folder) - len(items)
@@ -199,9 +210,7 @@ def delete_items(items):
 
 
 def ensure_folder(gis, me, name):
-    titles = {(f.get("title") if isinstance(f, dict) else getattr(f, "name", None))
-              for f in (me.folders or [])}
-    if name in titles:
+    if name in folder_names(me):
         return
     try:
         gis.content.folders.create(name)            # ArcGIS API for Python 2.3+
@@ -328,7 +337,7 @@ def main():
     organization, groups = find_dev_sharing(gis, settings)
 
     step("Finding the existing dev table")
-    items = find_dev_items(me, settings)
+    items = find_dev_items(gis, me, settings)
     confirm_delete(items, arguments.yes)
     delete_items(items)
 
