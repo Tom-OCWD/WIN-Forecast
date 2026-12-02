@@ -122,9 +122,33 @@ periods flagged as daytime, normally 6 AM to 5 PM Pacific), except rainfall.
 - Dates: `forecast_date` is Pacific midnight of the forecast date stored as
   UTC; `forecast_date_display` ("Thursday, October 22, 2026") is what the
   flow matches on, so it never converts epoch milliseconds.
-- Built today from `legacy/create_forecast_table_fgdb.py` (file geodatabase,
-  published from Pro); moving to a spec (see Open). The current service is
-  still named `HIP_Forecast`.
+- **Built from the spec** (`spec/win_forecast.yaml`, December 2026), not by
+  hand. The spec lists the run-level fields once and the per-site fields
+  once; the reader repeats the site fields for each site. Indexes on
+  `forecast_date` and `forecast_date_display`, which the script and flow
+  query on. Every field is nullable.
+- The production table in use today (`HIP_Forecast`) was built the old way,
+  from a file geodatabase published in Pro; it has the same fields except
+  the single `survey_url`. It's replaced at go-live (Plan step 5).
+
+## Pipeline
+
+- `pipeline/dev_rebuild.py` deletes and recreates the **dev** table
+  (`WIN_DEV_Forecast`, empty) in the `WIN_DEV` folder, signed in as
+  **OCWDPub** (password asked each run). It reads the new table back and
+  stops if any field is missing, extra or out of order.
+- **Safety:** it deletes only items in `WIN_DEV`, owned by the account,
+  tagged `WIN_DEV` and titled `WIN_DEV_Forecast...`, and stops if anything is
+  tagged `WIN_PROD`. The longer prefix is deliberate: the WIN Dashboard repo
+  may keep its own dev items in the same folder, and neither rebuild may
+  delete the other's.
+- Editing (Create, Update, Query, Delete) is on from creation, so there's no
+  "enable editing" hand step as with Pro publishing.
+- After a rebuild Tom commits `forecast/dev_table.json`, which tells
+  `win_forecast.py --dev` where the dev table is.
+- **Open:** whether the dev table needs sharing (`dev_sharing` in
+  settings.yaml). Not needed if the forecast script's config account is
+  OCWDPub; otherwise share with a group that account is in.
 
 ## The email (flow)
 
@@ -151,8 +175,8 @@ periods flagged as daytime, normally 6 AM to 5 PM Pacific), except rainfall.
 
 ## Plan (December 2026)
 
-1. **Repo set up** from the current files, renamed to WIN. (This commit.)
-2. **Spec and pipeline:** `spec/win_forecast.yaml` and a dev rebuild ported
+1. **Repo set up** from the current files, renamed to WIN. (Done.)
+2. **Spec and pipeline:** (this branch) `spec/win_forecast.yaml` and a dev rebuild ported
    from ONRRS; build the table in `WIN_DEV`.
 3. **Two survey links** in the script (fields `survey_url_supervisor`,
    `survey_url_staff`), writing to the dev table.

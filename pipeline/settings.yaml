@@ -1,0 +1,40 @@
+# Pipeline settings. No secrets here: passwords are never stored in this repo.
+
+# The ArcGIS Online organization the pipeline builds in.
+portal_url: https://ocwd-gis.maps.arcgis.com
+
+# The ArcGIS Online account the pipeline signs in as. You're asked for its
+# password each run (never stored). This account owns the dev table.
+# ArcGIS Online only, never OCWD's ArcGIS Enterprise portal.
+sign_in: OCWDPub
+
+# Check HTTPS certificates when connecting. Leave true; set false only if the
+# sign-in fails with a certificate (SSL) error on the OCWD network.
+verify_cert: true
+
+# Dev items. The rebuild works only inside dev.folder: it creates the dev
+# table there, and deletes only items that are in that folder, owned by the
+# signed-in account, tagged dev.tag, AND titled starting with dev.prefix.
+#
+# The prefix is WIN_DEV_Forecast rather than plain WIN_DEV because the WIN
+# Dashboard (a separate repo) may keep its own dev items in the same WIN_DEV
+# folder; this way neither pipeline can delete the other's items.
+dev:
+  folder: WIN_DEV
+  tag: WIN_DEV
+  prefix: WIN_DEV_Forecast
+
+# Who the dev table is shared with after each rebuild. A rebuild makes a new
+# item, so sharing done by hand is lost; set it here instead.
+#   organization: true  = everyone in the organization can see it
+#   groups: [...]       = these groups too (titles exactly as in ArcGIS Online)
+# The account in the forecast script's config file (agol_username) must be
+# able to edit the table: if it isn't the sign_in account above, share the
+# table with it (a group both accounts are in, or the organization).
+dev_sharing:
+  organization: false
+  groups: []
+
+# Items tagged with this are production. The dev script refuses to run if it
+# would touch one.
+production_tag: WIN_PROD

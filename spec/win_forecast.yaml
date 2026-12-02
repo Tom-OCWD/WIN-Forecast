@@ -1,0 +1,99 @@
+# WIN Forecast schema spec
+#
+# The single source of truth for the forecast table. The pipeline reads this
+# file to build the hosted table in ArcGIS Online; forecast/win_forecast.py
+# writes one row per forecast date into it. To change the table, edit this
+# file and rerun the pipeline; don't change the table by hand in ArcGIS Online.
+#
+# Conventions
+#   - Names are lowercase_with_underscores.
+#   - Field order here is the order the table shows its columns in.
+#   - Every field is optional (nullable): a site whose data source failed
+#     still writes a row, with nulls in its data columns.
+#
+# Field keys
+#   name, alias   field name and display label
+#   type          string | short | integer | double | date
+#   length        strings only
+#   index         true = an index on this field (for fields the flow and the
+#                 script query on)
+#
+# The table has two kinds of fields:
+#   record_fields  one each, describing the whole run
+#   site_fields    repeated for every site in `sites`, named <site key>_<name>
+#                  (prado_max_temp, anaheim_max_temp, ...) with the site's
+#                  label in front of the alias ("Prado Basin Max Temperature (F)")
+
+spec_version: 1
+
+# The three field sites. Keys must match SITES in forecast/win_forecast.py.
+sites:
+  - { key: prado,           label: Prado Basin }
+  - { key: anaheim,         label: Anaheim }
+  - { key: fountain_valley, label: Fountain Valley }
+
+table:
+  name: forecast
+  alias: WIN Forecast
+
+  record_fields:
+    - { name: forecast_date,         alias: Forecast Date,             type: date, index: true }
+    - { name: forecast_date_display, alias: Forecast Date (display),   type: string, length: 40, index: true }
+    - { name: generated_at,          alias: Generated At,              type: date }
+    - { name: run_status,            alias: Run Status,                type: string, length: 20 }
+    - { name: script_version,        alias: Script Version,            type: string, length: 20 }
+    - { name: temp_threshold,        alias: Temperature Threshold (F), type: short }
+    - { name: wind_threshold,        alias: Wind Threshold (mph),      type: short }
+    - { name: rain_threshold,        alias: Rainfall Threshold (in),   type: double }
+    - { name: aqi_threshold,         alias: AQI Threshold,             type: short }
+    # The survey links, set only on days with an exceedance (null otherwise;
+    # the flow uses that as its exceedance flag). Both carry the same
+    # field:<prefix>_<category>=Yes parameters. Was survey_url (one link).
+    - { name: survey_url_supervisor, alias: Supervisor Survey URL,     type: string, length: 500 }
+    - { name: survey_url_staff,      alias: Staff Survey URL,          type: string, length: 500 }
+
+  site_fields:
+    - { name: status,        alias: Status,        type: string, length: 20 }
+    - { name: status_detail, alias: Status Detail, type: string, length: 500 }
+
+    - { name: max_temp,         alias: Max Temperature (F),     type: short }
+    - { name: max_temp_time,    alias: Max Temperature Time,    type: string, length: 10 }
+    - { name: max_temp_exceeds, alias: Max Temperature Exceeds, type: short }
+
+    - { name: max_heat_index,      alias: Max Heat Index (F),            type: short }
+    - { name: max_heat_index_time, alias: Max Heat Index Time,           type: string, length: 10 }
+    - { name: heat_index_temp,     alias: Heat Index Input Temp (F),     type: short }
+    - { name: heat_index_humidity, alias: Heat Index Input Humidity (%), type: short }
+
+    - { name: max_humidity,      alias: Max Humidity (%),  type: short }
+    - { name: max_humidity_time, alias: Max Humidity Time, type: string, length: 10 }
+
+    - { name: max_wind,         alias: Max Wind (mph),   type: short }
+    - { name: max_wind_time,    alias: Max Wind Time,    type: string, length: 10 }
+    - { name: max_wind_exceeds, alias: Max Wind Exceeds, type: short }
+
+    - { name: rain_chance,      alias: Rain Chance (%),  type: short }
+    - { name: rain_chance_time, alias: Rain Chance Time, type: string, length: 10 }
+
+    # The 24-hour total from the NWS gridpoint forecast; start and end are
+    # the first and last blocks with measurable rain ("Wed 5 AM").
+    - { name: expected_rainfall, alias: Expected Rainfall (in), type: double }
+    - { name: rainfall_exceeds,  alias: Rainfall Exceeds,       type: short }
+    - { name: rainfall_start,    alias: Rainfall Start,         type: string, length: 10 }
+    - { name: rainfall_end,      alias: Rainfall End,           type: string, length: 10 }
+
+    # NWS fire weather alerts for the forecast date: "Red Flag Warning",
+    # "Fire Weather Watch", "Unavailable" (alerts couldn't be fetched) or null.
+    - { name: fire_weather_status,  alias: Fire Weather Status,  type: string, length: 30 }
+    - { name: fire_weather_start,   alias: Fire Weather Start,   type: string, length: 10 }
+    - { name: fire_weather_end,     alias: Fire Weather End,     type: string, length: 10 }
+    - { name: fire_weather_exceeds, alias: Fire Weather Exceeds, type: short }
+
+    - { name: aqi,              alias: AQI,                        type: short }
+    - { name: aqi_exceeds,      alias: AQI Exceeds,                type: short }
+    - { name: aqi_status,       alias: AQI Status,                 type: string, length: 20 }
+    - { name: aqi_category,     alias: AQI Category,               type: string, length: 50 }
+    - { name: aqi_pollutant,    alias: AQI Pollutant,              type: string, length: 20 }
+    - { name: aqi_available,    alias: AQI Available,              type: short }
+    - { name: airnow_area,      alias: AirNow Reporting Area,      type: string, length: 60 }
+    - { name: airnow_area_code, alias: AirNow Reporting Area Code, type: string, length: 20 }

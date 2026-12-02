@@ -38,8 +38,9 @@ row at 1:30 PM and emails supervisors. The WIN Dashboard (a separate repo,
   Plain REST through `requests`; needs only `requests` and `tzdata`, not
   ArcGIS Pro or the arcgis package. Bump `SCRIPT_VERSION` when calculation
   logic or the row's contents change; each row records it.
-- **Pipeline scripts** (`pipeline/`, coming) build tables from the spec. A
-  person runs them; they ask for the password each run and store nothing.
+- **Pipeline scripts** (`pipeline/`) build tables from the spec. A person
+  runs them, in the ArcGIS Pro Python environment (arcgis, yaml); they sign
+  in as OCWDPub, ask for the password each run and store nothing.
 
 ## Layout
 
@@ -48,12 +49,22 @@ row at 1:30 PM and emails supervisors. The WIN Dashboard (a separate repo,
 - `flows/win_forecast_flow/`: the Power Automate flow, as an unzipped,
   pretty-printed export. `flows/pack_flow.py` zips it for import, or
   `--unpack` brings a newer export into the repo.
-- `legacy/create_forecast_table_fgdb.py`: the old file geodatabase table
-  script; the record of the current table until `spec/` replaces it.
+- `spec/win_forecast.yaml`: the forecast table (single source of truth).
+  `record_fields` once per row; `site_fields` repeated per site as
+  `<site key>_<name>`. Field order is column order.
+- `pipeline/win_spec.py`: reads and checks the spec, expands the site fields,
+  builds the ArcGIS Online table JSON. `python pipeline/win_spec.py` prints
+  the expanded field list.
+- `pipeline/dev_rebuild.py`: rebuilds the dev table (`--check` first). Works
+  only in the WIN_DEV folder on items titled `WIN_DEV_Forecast...` and tagged
+  WIN_DEV; refuses anything tagged WIN_PROD. Writes `forecast/dev_table.json`
+  (committed by Tom after each rebuild).
+- `pipeline/settings.yaml`: portal, sign-in account, dev names, dev sharing.
 - `docs/`: design decisions; the kickoff guide (written for web apps; the
   spec, pipeline and loop sections apply here).
-- Coming: `spec/win_forecast.yaml` (the forecast table) and `pipeline/`
-  (dev rebuild from the spec, ported from ONRRS).
+- Schema changes: edit the spec, check it (`python pipeline/win_spec.py` or
+  `dev_rebuild.py --check`), rebuild dev. The production table is never
+  rebuilt; changing it is a separate, non-destructive step (not built yet).
 
 ## Testing
 
