@@ -94,13 +94,20 @@ periods flagged as daytime, normally 6 AM to 5 PM Pacific), except rainfall.
   other days it is null. The flow uses the link's presence as the exceedance
   flag.
 
-## Survey link
+## Survey links
 
-- The link pre-fills the survey: one `field:<prefix>_<category>=Yes`
-  parameter per exceedance, ordered by site then category, e.g.
-  `?field:prado_heat=Yes&field:fhq_wind=Yes`. Field names are lowercase; the
-  value `Yes` is capitalized.
-- Today there is one link (`survey_url`, a Survey123 share URL). See Open.
+- Two links on exceedance days (script 1.6, December 2026; before that one
+  Survey123 link in `survey_url`):
+  - `survey_url_supervisor`: https://www.ocwd.com/win/survey/supervisor
+  - `survey_url_staff`: https://www.ocwd.com/win/survey/staff (supervisors
+    copy it into an email or text for their crew)
+- Both carry the **same** parameters, built once: one
+  `field:<prefix>_<category>=Yes` per exceedance, ordered by site then
+  category, e.g. `?field:prado_heat=Yes&field:fhq_wind=Yes`. Field names are
+  lowercase; `Yes` is capitalized. All 15 set gives a link of about 330
+  characters (fields are 500).
+- Both are null on days with no exceedance. The flow treats a supervisor link
+  as "something was exceeded".
 
 ## Status and failures
 
@@ -171,30 +178,39 @@ periods flagged as daytime, normally 6 AM to 5 PM Pacific), except rainfall.
 - **Credentials** live in `C:\GISConfig\WIN\WIN_Config.json` on the server,
   outside the repo: `agol_url`, `agol_username`, `agol_password`,
   `airnow_api_key`. `--config` points elsewhere for testing.
-- `--date` is for testing and refuses to write.
+- `--date` is for testing: it writes only with `--dev` (to the dev table),
+  never to production.
+- `--dev` writes to the dev table instead of production. Its item ID comes
+  from `forecast/dev_table.json`, which the dev rebuild writes; the
+  production item ID is `AGOL_ITEM_ID` in the script.
+- The script signs in as **intern4ocwd** (the config file's
+  `agol_username`), not the table owner, so the dev table is shared with the
+  organization (`dev_sharing` in pipeline/settings.yaml).
 
 ## Plan (December 2026)
 
 1. **Repo set up** from the current files, renamed to WIN. (Done.)
-2. **Spec and pipeline:** (this branch) `spec/win_forecast.yaml` and a dev rebuild ported
+2. **Spec and pipeline:** (Done.) `spec/win_forecast.yaml` and a dev rebuild ported
    from ONRRS; build the table in `WIN_DEV`.
 3. **Two survey links** in the script (fields `survey_url_supervisor`,
-   `survey_url_staff`), writing to the dev table.
+   `survey_url_staff`), writing to the dev table. (This branch.) Script 1.6
+   must not go on the server before step 5: the production table it would
+   write to has no fields for the two links yet.
 4. **Flow:** the two-link headline, tested against dev.
-5. **Go live:** production WIN table, history copied across, script and
-   flow repointed, `HIP_Forecast` retired.
+5. **Go live:** production table (service named plain `WIN`), history
+   copied across, script 1.6 and the flow repointed, `HIP_Forecast` retired.
 
 ## Open
 
-- **Two survey links.** Replace the single Survey123 link with:
-  - Supervisor: `https://www.ocwd.com/win/survey/supervisor`
-  - Staff: `https://www.ocwd.com/win/survey/staff`
-
-  Both take the same `field:...=Yes` parameters. Both go on the headline
-  line, staff second; the staff link is shown as the full URL so
-  supervisors can copy it into an email or text. Fields
-  `survey_url_supervisor` and `survey_url_staff`. Check that the
-  parameters survive any redirect on www.ocwd.com.
+- **Two survey links in the email** (step 4): both on the headline line,
+  staff second, the staff link shown as the full URL so supervisors can copy
+  it. Check that the parameters survive any redirect on www.ocwd.com (paste a
+  15-parameter link into a browser and see every field set to Yes).
+- **The script's account.** It signs in as intern4ocwd. An intern's account
+  can be disabled when the intern leaves, which would stop the daily row
+  silently until someone noticed the alert email. Worth moving to a service
+  account (OCWDPub, or one made for this) before or at go-live, and owning
+  the production table with it.
 - **Rotate credentials.** The Azure DevOps history contains the config file
   (commit `a9e8642`): change the AGOL password and AirNow key if that repo's
   access isn't narrow enough.

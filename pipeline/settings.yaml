@@ -31,8 +31,11 @@ dev:
 # The account in the forecast script's config file (agol_username) must be
 # able to edit the table: if it isn't the sign_in account above, share the
 # table with it (a group both accounts are in, or the organization).
+# The forecast script signs in as intern4ocwd (agol_username in its config
+# file), which isn't the owner, so the dev table is shared with the
+# organization so that account can write to it with --dev.
 dev_sharing:
-  organization: false
+  organization: true
   groups: []
 
 # Items tagged with this are production. The dev script refuses to run if it

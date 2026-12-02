@@ -14,6 +14,7 @@ reads that table and sends the daily email.
   python win_forecast.py --hours            add hourly and rainfall detail
   python win_forecast.py --out report.html  save a detailed HTML report
   python win_forecast.py --date 2026-09-15  forecast a specific date
+  python win_forecast.py --dev              write to the dev table instead
 
 The AirNow API key and the AGOL sign-in are read from the JSON file named in
 CONFIG_FILE (see read_config). Without the AirNow key the script still runs
@@ -33,6 +34,7 @@ import argparse
 import html
 import json
 import math
+import os
 import re
 import sys
 from datetime import datetime, timedelta, timezone
@@ -48,7 +50,7 @@ from urllib3.util.retry import Retry
 
 # Bump this when the calculation logic changes, so each row records which
 # version of the script produced it.
-SCRIPT_VERSION = "1.5"
+SCRIPT_VERSION = "1.6"
 
 PACIFIC = ZoneInfo("America/Los_Angeles")
 
@@ -67,14 +69,21 @@ AIRNOW_AREA_PARAMETER = "reportingAreaCode"
 # See read_config for the expected keys.
 CONFIG_FILE = r"C:\GISConfig\WIN\WIN_Config.json"
 
-# The forecast hosted table. The script finds the table's REST URL
+# The production forecast table. The script finds the table's REST URL
 # from this item ID.
 AGOL_ITEM_ID = "d7c64dc85d3542f38576f366d3f06fdb"
 
-# Survey123 form the supervisors fill out when anything is exceeded. The
-# link carries one parameter per exceedance, e.g. ?field:prado_heat=Yes,
-# so the form opens with those answers already set.
-SURVEY_BASE_URL = "https://survey123.arcgis.com/share/18b3f34b3e5d4b789581bc2bb5c13c3d"
+# The dev table, for --dev runs. Written by pipeline/dev_rebuild.py each time
+# it rebuilds the dev table; never edited by hand.
+DEV_TABLE_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                              "dev_table.json")
+
+# The surveys filled out when anything is exceeded: one by the supervisor,
+# one by each staff member (supervisors copy the staff link into an email or
+# text). Both links carry the same parameters, one per exceedance, e.g.
+# ?field:prado_heat=Yes, so the forms open with those answers already set.
+SUPERVISOR_SURVEY_URL = "https://www.ocwd.com/win/survey/supervisor"
+STAFF_SURVEY_URL = "https://www.ocwd.com/win/survey/staff"
 
 TEMPERATURE_THRESHOLD = 95   # degrees F - 95 is default
 WIND_THRESHOLD = 20          # mph - 20 is default
@@ -196,6 +205,11 @@ def calculate_heat_index(temperature_f, humidity_percent):
     return round(heat_index)
 
 
+def describe_wind(hour):
+    """10 mph W - or just 0 mph when calm, since NWS gives no direction then."""
+    return f"{hour['wind_text']} {hour['wind_direction']}".strip()
+
+
 def strip_html_tags(text):
     """Plain text version of a string that may contain a link."""
     return re.sub(r"<[^>]+>", "", text)
@@ -274,6 +288,9 @@ def parse_arguments():
                         help="skip the AGOL write and just report the results")
     parser.add_argument("--config", metavar="PATH", default=CONFIG_FILE,
                         help="settings file (default: the server's)")
+    parser.add_argument("--dev", action="store_true",
+                        help="write to the dev table (forecast/dev_table.json) "
+                             "instead of production")
     return parser.parse_args()
 
 
@@ -282,6 +299,23 @@ def determine_target_date(requested):
     if requested:
         return datetime.strptime(requested, "%Y-%m-%d").date()
     return (datetime.now(PACIFIC) + timedelta(days=1)).date()
+
+
+def choose_table(use_dev):
+    """The item ID of the table to write to, and a label for messages.
+    Production unless --dev; the dev table's ID comes from the file the dev
+    rebuild writes. Returns (item ID, label, problem message)."""
+    if not use_dev:
+        return AGOL_ITEM_ID, "production table", ""
+    try:
+        with open(DEV_TABLE_FILE, encoding="utf-8") as handle:
+            dev_table = json.load(handle)
+    except (OSError, ValueError) as error:
+        return "", "", (f"Could not read {DEV_TABLE_FILE}: {error}. Run "
+                        f"pipeline/dev_rebuild.py to build the dev table.")
+    if not dev_table.get("item_id"):
+        return "", "", f"{DEV_TABLE_FILE} has no item_id"
+    return dev_table["item_id"], f"dev table {dev_table.get('title', '')}".strip(), ""
 
 
 def create_web_session():
@@ -689,7 +723,7 @@ def assemble_site_result(site, hours, max_temperature, max_heat_index,
     }
 
 
-def build_console_report(results, target_date, tie_break):
+def build_console_report(results, target_date, tie_break, survey_links):
     """The plain text summary printed on screen. Task Scheduler can redirect
     this to a log file once the script runs unattended."""
     lines = [
@@ -756,8 +790,7 @@ def build_console_report(results, target_date, tie_break):
 
         if result["max_temperature"] is not None:
             peak_hour = result["max_temperature"]["hour"]
-            lines.append(f"  {'At peak temp:':<16}{peak_hour['wind_text']} "
-                         f"{peak_hour['wind_direction']}, "
+            lines.append(f"  {'At peak temp:':<16}{describe_wind(peak_hour)}, "
                          f"{peak_hour['humidity']}% humidity, "
                          f"{peak_hour['conditions']}")
 
@@ -766,12 +799,12 @@ def build_console_report(results, target_date, tie_break):
         lines.append(f"  {'Air Quality:':<16}"
                      f"{strip_html_tags(result['air_quality_text'])}{aqi_warning}")
 
-    survey_url = build_survey_url(results)
     lines.append("")
-    if survey_url:
-        lines.append(f"Exceedance survey: {survey_url}")
+    if survey_links["supervisor"]:
+        lines.append(f"Supervisor survey: {survey_links['supervisor']}")
+        lines.append(f"Staff survey:      {survey_links['staff']}")
     else:
-        lines.append("No exceedances - no survey link.")
+        lines.append("No exceedances - no survey links.")
 
     lines.append("")
     return "\n".join(lines)
@@ -911,7 +944,7 @@ def build_diagnostic_html(results, target_date, tie_break):
             peak_hour = result["max_temperature"]["hour"]
             rows.append(("Conditions at peak",
                          f"{html.escape(str(peak_hour['conditions']))}, "
-                         f"{peak_hour['wind_text']} {peak_hour['wind_direction']}, "
+                         f"{html.escape(describe_wind(peak_hour))}, "
                          f"{peak_hour['humidity']}% humidity"))
         aqi_text = result["air_quality_text"]
         if result["aqi_exceeds"]:
@@ -1032,12 +1065,10 @@ def build_site_columns(result):
     }
 
 
-def build_survey_url(results):
-    """The Survey123 link for the day, with a parameter set for every
-    exceedance, or None when nothing was exceeded and no form is needed.
-
-    Parameters are ordered by site then category so the same exceedances
-    always produce the same link."""
+def build_survey_parameters(results):
+    """The survey parameters for the day, one per exceedance, ordered by site
+    then category so the same exceedances always give the same links:
+    field:prado_heat=Yes&field:fhq_wind=Yes. Empty when nothing is exceeded."""
     parameters = []
     for result in results:
         prefix = result["site"]["survey_prefix"]
@@ -1048,13 +1079,20 @@ def build_survey_url(results):
                                ("fire", "fire_weather_exceeds")]:
             if result[flag]:
                 parameters.append(f"field:{prefix}_{category}=Yes")
+    return "&".join(parameters)
 
+
+def build_survey_links(parameters):
+    """The supervisor and staff survey links, both carrying the same
+    parameters, or None for each when nothing is exceeded and no survey is
+    needed. The flow treats a supervisor link as "something was exceeded"."""
     if not parameters:
-        return None
-    return f"{SURVEY_BASE_URL}?{'&'.join(parameters)}"
+        return {"supervisor": None, "staff": None}
+    return {"supervisor": f"{SUPERVISOR_SURVEY_URL}?{parameters}",
+            "staff": f"{STAFF_SURVEY_URL}?{parameters}"}
 
 
-def build_table_row(results, target_date, generated_at, survey_url):
+def build_table_row(results, target_date, generated_at, survey_links):
     """Everything for one day as a single dictionary keyed by column name.
     No network access, so it can be checked without touching AGOL."""
     row = {
@@ -1067,7 +1105,8 @@ def build_table_row(results, target_date, generated_at, survey_url):
         "wind_threshold": WIND_THRESHOLD,
         "rain_threshold": RAINFALL_THRESHOLD,
         "aqi_threshold": AQI_THRESHOLD,
-        "survey_url": survey_url,
+        "survey_url_supervisor": survey_links["supervisor"],
+        "survey_url_staff": survey_links["staff"],
     }
     for result in results:
         prefix = result["site"]["key"]
@@ -1124,8 +1163,8 @@ def agol_request(session, url, parameters, referer, method="get"):
     return answer
 
 
-def open_agol_table(session, config):
-    """Sign in to ArcGIS Online and describe the forecast hosted table.
+def open_agol_table(session, config, item_id):
+    """Sign in to ArcGIS Online and describe the hosted table item_id.
     Returns a dictionary with the table's REST URL, a token, its fields and
     its object ID field name."""
     portal = config["agol_url"].rstrip("/")
@@ -1144,18 +1183,18 @@ def open_agol_table(session, config):
 
     # The item record holds the hosted feature service URL.
     item = agol_request(
-        session, f"{portal}/sharing/rest/content/items/{AGOL_ITEM_ID}",
+        session, f"{portal}/sharing/rest/content/items/{item_id}",
         {"token": token}, portal)
     service_url = (item.get("url") or "").rstrip("/")
     if not service_url:
-        raise AgolError(f"Item {AGOL_ITEM_ID} has no service URL - check "
+        raise AgolError(f"Item {item_id} has no service URL - check "
                         f"that it is the hosted table, not a view or map")
 
     # A standalone hosted table is listed under "tables", not "layers".
     service = agol_request(session, service_url, {"token": token}, portal)
     tables = service.get("tables") or []
     if len(tables) != 1:
-        raise AgolError(f"Expected 1 table in item {AGOL_ITEM_ID}, "
+        raise AgolError(f"Expected 1 table in item {item_id}, "
                         f"found {len(tables)}")
 
     table_url = f"{service_url}/{tables[0]['id']}"
@@ -1196,10 +1235,10 @@ def find_rows_for_date(session, table, target_date):
     return sorted(answer.get("objectIds") or [])
 
 
-def write_row_to_agol(session, config, row, target_date):
+def write_row_to_agol(session, config, item_id, row, target_date):
     """Add the day's row, or overwrite it if this date was already written.
     Returns a message describing what happened; raises AgolError on failure."""
-    table = open_agol_table(session, config)
+    table = open_agol_table(session, config, item_id)
     check_table_fields(table, row)
     existing = find_rows_for_date(session, table, target_date)
 
@@ -1244,9 +1283,15 @@ def main():
     arguments = parse_arguments()
     target_date = determine_target_date(arguments.date)
 
-    if arguments.date and not arguments.no_write:
-        print(f"Refusing to write a row for {target_date}: --date is for "
-              f"testing, so add --no-write, or drop --date to run normally.")
+    # --date is for testing: it may write to the dev table, never production.
+    if arguments.date and not arguments.no_write and not arguments.dev:
+        print(f"Refusing to write a row for {target_date} to production: --date "
+              f"is for testing, so add --dev or --no-write, or drop --date.")
+        sys.exit(1)
+
+    item_id, table_label, table_problem = choose_table(arguments.dev)
+    if table_problem:
+        print(f"Stopped: {table_problem}")
         sys.exit(1)
     
     generated_at = datetime.now(PACIFIC)
@@ -1301,8 +1346,11 @@ def main():
                 "Failed", describe_air_quality(None, "Failed", site),
                 [f"Unexpected failure: {type(error).__name__}: {error}"]))
 
+    survey_parameters = build_survey_parameters(results)
+    survey_links = build_survey_links(survey_parameters)
+
     console_report = build_console_report(results, target_date,
-                                          arguments.tie_break)
+                                          arguments.tie_break, survey_links)
     if arguments.hours:
         console_report += build_console_hourly_detail(results)
 
@@ -1315,11 +1363,12 @@ def main():
 
     # Written even when sites failed - the row's status fields are how the
     # workflow finds out.
-    row = build_table_row(results, target_date, generated_at, build_survey_url(results))
+    row = build_table_row(results, target_date, generated_at, survey_links)
     write_failed = False
 
     if arguments.no_write:
-        print("Table row (not written; omit --no-write to save it to AGOL):")
+        print(f"Table row (not written to the {table_label}; omit --no-write "
+              f"to save it):")
         for name, value in row.items():
             print(f"  {name:<40}{value}")
     else:
@@ -1329,9 +1378,11 @@ def main():
             write_failed = True
         else:
             try:
-                print(write_row_to_agol(session, config, row, target_date))
+                print(f"{write_row_to_agol(session, config, item_id, row, target_date)} "
+                      f"in the {table_label}")
             except Exception as error:
-                print(f"Not written to AGOL: {type(error).__name__}: {error}")
+                print(f"Not written to the {table_label}: "
+                      f"{type(error).__name__}: {error}")
                 write_failed = True
 
     if write_failed or any(result["status"] == "Failed" for result in results):

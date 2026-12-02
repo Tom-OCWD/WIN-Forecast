@@ -45,7 +45,9 @@ row at 1:30 PM and emails supervisors. The WIN Dashboard (a separate repo,
 ## Layout
 
 - `forecast/win_forecast.py`: the daily job. Settings (thresholds, sites,
-  AirNow reporting areas, survey URL, item ID) at the top.
+  AirNow reporting areas, survey URLs, production item ID) at the top.
+  `--dev` writes to the dev table instead, found from
+  `forecast/dev_table.json`; `--date` may write only with `--dev`.
 - `flows/win_forecast_flow/`: the Power Automate flow, as an unzipped,
   pretty-printed export. `flows/pack_flow.py` zips it for import, or
   `--unpack` brings a newer export into the repo.
