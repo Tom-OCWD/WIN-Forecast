@@ -291,7 +291,7 @@
                 ]
               },
               "type": "Compose",
-              "inputs": "@if(empty(outputs('Forecast_Row')?['survey_url_supervisor']), '', concat('<p style=\"font-size:16px;font-weight:bold;margin:0 0 6px;\"><span style=\"color:#b00020;\">&#9888; Action required:</span> <a href=\"', outputs('Forecast_Row')?['survey_url_supervisor'], '\">Complete Supervisor Survey</a></p>', if(empty(outputs('Forecast_Row')?['survey_url_staff']), '', concat('<p style=\"font-size:13px;margin:0 0 12px;\"><strong>Staff survey link</strong> (copy it into an email or text to your crew):<br><a href=\"', outputs('Forecast_Row')?['survey_url_staff'], '\" style=\"word-break:break-all;\">', outputs('Forecast_Row')?['survey_url_staff'], '</a></p>'))))"
+              "inputs": "@if(empty(outputs('Forecast_Row')?['survey_url_supervisor']), '', concat('<p style=\"font-size:16px;font-weight:bold;margin:0 0 6px;\"><span style=\"color:#b00020;\">&#9888; Action required:</span> <a href=\"', outputs('Forecast_Row')?['survey_url_supervisor'], '\">Complete Supervisor Survey</a></p>', if(empty(outputs('Forecast_Row')?['survey_url_staff']), '', concat('<p style=\"font-size:14px;margin:0 0 12px;\"><a href=\"', outputs('Forecast_Row')?['survey_url_staff'], '\"><strong>Staff Survey Link</strong></a> (Copy it into an e-mail or text to your staff)</p>'))))"
             },
             "Build_Subject_Prefix": {
               "runAfter": {

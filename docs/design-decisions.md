@@ -164,9 +164,10 @@ periods flagged as daytime, normally 6 AM to 5 PM Pacific), except rainfall.
   `Recipient_Settings` block; `union()` removes duplicates). One send action.
 - Exceedance days: subject prefixed "ACTION REQUIRED — ", importance High,
   and above the table a red "⚠ Action required:" line with the supervisor
-  survey link, then "Staff survey link (copy it into an email or text to your
-  crew):" with the staff link shown in full (so it can be selected and
-  pasted on a phone without "Copy link"); a sentence after the table.
+  survey link, then "Staff Survey Link (Copy it into an e-mail or text to
+  your staff)" with "Staff Survey Link" as the link, matching the supervisor
+  line (the full address was tried first and found too cluttered); a
+  sentence after the table.
   Exceeded cells have a red background. The flow's exceedance flag is
   `survey_url_supervisor` being non-empty.
 - Unavailable or missing values show grey with a notice above the table.
