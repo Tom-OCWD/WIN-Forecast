@@ -166,7 +166,7 @@ periods flagged as daytime, normally 6 AM to 5 PM Pacific), except rainfall.
   and above the table a red "⚠ Action required:" line with the supervisor
   survey link, then "Staff Survey Link (Copy it into an e-mail or text to
   your staff)" with "Staff Survey Link" as the link, matching the supervisor
-  line (the full address was tried first and found too cluttered); a
+  line in size and style of link (the full address was tried first and found too cluttered); a
   sentence after the table.
   Exceeded cells have a red background. The flow's exceedance flag is
   `survey_url_supervisor` being non-empty.
